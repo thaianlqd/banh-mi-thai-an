@@ -83,6 +83,7 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-ac
 .sl{display:flex;gap:5px}.sl button{flex:1;min-height:40px;border-radius:14px;font-weight:800;font-size:15px;background:#fbf1dc}.sl .on{background:var(--gold)}
 .rack{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-content:start;padding-bottom:calc(14px + var(--sb))}.rack .itm{padding:7px 3px;border-radius:18px}.rack .itm img{height:64px}.rack .itm b{font-size:14px}.rack .poor em{background:#eee0c4;color:#8a715f}
 .nil{width:44px;height:44px;margin:10px;border-radius:50%;border:4px dashed #d9c49a}.fmsg{position:absolute;left:16px;right:16px;bottom:calc(16px + var(--sb));background:var(--ink);color:#fff;border-radius:18px;padding:8px 14px;text-align:center}
+.lb{font-weight:800}textarea{width:100%;font:inherit;font-size:16px;color:inherit;background:#fbf1dc;border:2px solid #e3cfa3;border-radius:16px;padding:8px 12px;resize:none;-webkit-user-select:text;user-select:text}
 .opts{display:grid;gap:8px}.opt{display:flex;gap:12px;align-items:center;text-align:left;padding:8px 12px 8px 8px;border-radius:20px;background:#fbf1dc;border:3px solid transparent}.opt.on{border-color:var(--ok)}.opt i{width:46px;height:46px;border-radius:14px;flex:none}.opt b{display:block;font-weight:800;line-height:1.2}.opt small{font-size:14px;line-height:1.2;display:block}.opt:disabled{cursor:default}.opt:disabled i{opacity:.4}
 .faces{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.faces button{aspect-ratio:1;border-radius:18px;background:#fbf1dc;border:3px solid transparent;display:grid;place-items:center;overflow:hidden;padding:3px}.faces .on{border-color:var(--ok)}.faces img{width:100%;height:100%;object-fit:contain}.faces span{font-size:26px;font-weight:800;color:#8a715f}.faces .sec{color:var(--red)}
 .bio{min-height:44px;display:grid;align-content:center;display:block}.shot{width:min(100%,46vh);margin:auto;border-radius:18px;display:block}
@@ -113,9 +114,9 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-ac
 <div id="fade">Đang dọn quán…</div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>window.THREE||document.write('<script src="three.min.js"><\/script>')</script>
-<script src="models.js?v=2"></script>
-<script src="wardrobe.js?v=2"></script>
-<script src="world.js?v=2"></script>
-<script src="game.js?v=2"></script>
+<script src="models.js?v=3"></script>
+<script src="wardrobe.js?v=3"></script>
+<script src="world.js?v=3"></script>
+<script src="game.js?v=3"></script>
 </body>
 </html>
