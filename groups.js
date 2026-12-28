@@ -38,11 +38,12 @@ const guy=(cut,d,l,fit,o={})=>({cut:CUT[cut]||cut,d,l,hair:mixC(d,l,.15),skin:o.
 const girl=(cut,d,l,fit,o={})=>({...guy(cut,d,l,fit,{s:.95,bw:5,bt:.04,lip:'#e0566f',ear:GOLD,...o}),jaw:.17,eye:{w:1.08,h:1.04,t:.05,f:1,...o.eye}});
 const long=o=>withO(CUT.long,o);
 
+/* mv: [mã MV chính thức trên YouTube, giây bắt đầu], phát bằng trình phát của YouTube. song: nhạc nền tự soạn khi không mở được MV */
 /* mỗi nhóm: màu, bài nhạc, quà, thành viên [tên, câu tả, mẫu 3D] */
 const MIN=[0,3,5,7,10,12,15,17,19,22],MAJ=[0,2,4,7,9,12,14,16,19,21],PHR=[0,1,5,7,8,12,13,17,19,20];
 const GROUPS={
- cortis:{n:'CORTIS',cl:['#5a2f9c','#d83a8f','#ff8a3c'],gift:'micro',song:0,m:[['Martin','Trưởng nhóm, cao nhất hội',IDOLS[0]],['James','Nhảy đỉnh, tóc dựng gai',IDOLS[1]],['Juhoon','Tóc wolf cut, ăn khoẻ',IDOLS[2]],['Seonghyeon','Giọng ngọt như sữa đặc',IDOLS[3]],['Keonho','Em út đầy năng lượng',IDOLS[4]]]},
- bts:{n:'BTS',cl:['#3b1d7a','#8a4bd8','#d7a6ff'],gift:'gaybts',song:1,m:[
+ cortis:{mv:['U6BDbXIah-Y',33],n:'CORTIS',cl:['#5a2f9c','#d83a8f','#ff8a3c'],gift:'micro',song:0,m:[['Martin','Trưởng nhóm, cao nhất hội',IDOLS[0]],['James','Nhảy đỉnh, tóc dựng gai',IDOLS[1]],['Juhoon','Tóc wolf cut, ăn khoẻ',IDOLS[2]],['Seonghyeon','Giọng ngọt như sữa đặc',IDOLS[3]],['Keonho','Em út đầy năng lượng',IDOLS[4]]]},
+ bts:{mv:['gdZLi9oWNZg',0],n:'BTS',cl:['#3b1d7a','#8a4bd8','#d7a6ff'],gift:'gaybts',song:1,m:[
   ['RM','Trưởng nhóm, nói gì cũng hay',guy('crop','#a9a6ad','#eeeaf0',OUT.jacket('#2b2338','#f6f3ee','#8a4bd8','#2b2338',B0,{tie:'#8a4bd8'}),{s:1.04,skin:'#f3cfae',grin:1})],
   ['Jin','Anh cả, đẹp trai mà thích ăn',guy('part','#3a251d','#7a5340',OUT.jacket('#f3eefc','#cdb7f2','#b99be8','#efe9f8',W0,{tie:'#6c3fb8',btn:'#8a4bd8'}),{s:1.02})],
   ['SUGA','Ngầu ngầu, thích ngủ',guy('crop','#5fbfae','#c4f5e6',OUT.jacket('#1f1b29','#1f1b29','#dfe6ea','#1f1b29',B0,{neck:'#dfe6ea',glit:1}),{s:.98,skin:'#fde6d6',smirk:.01,eye:{h:.85,t:.03}})],
@@ -50,23 +51,23 @@ const GROUPS={
   ['Jimin','Dịu dàng, cười tít mắt',guy('part','#e58aa8','#ffd3e0',OUT.jacket('#cdb7f2','#ffffff','#8a4bd8','#33294d',B0,{neck:GOLD}),{s:.98,ear:'#dfe6ea',eye:{h:.88,t:.09}})],
   ['V','Khách nghệ sĩ, tóc xoăn bồng',guy('perm','#1f1719','#4a3a3a',OUT.jacket('#5a3a7e','#e9dcc3','#caa24a','#3a2a52','#4a3029',{rib:1,open:.42}),{s:1.01,skin:'#f6d3b2',ear:GOLD,mole:[.03,-.1]})],
   ['Jung Kook','Em út vàng, món nào cũng thử',guy('part','#1b161c','#4d4058',OUT.knit('#2a2433','#8a4bd8','plain','#232030',B0,{chain:'#dfe6ea',logo:'#ffffff'}),{s:1.0,ear:'#dfe6ea',grin:1,eye:{w:1.1,h:1.06}})]]},
- blackpink:{n:'BLACKPINK',cl:['#140d14','#c42a72','#ff8cc0'],gift:'gaybp',song:2,m:[
+ blackpink:{mv:['ioNng23DkIM',34],n:'BLACKPINK',cl:['#140d14','#c42a72','#ff8cc0'],gift:'gaybp',song:2,m:[
   ['Jisoo','Chị cả, dễ thương mà hài',girl(long({bow:'#ff7fb4'}),'#1b1517','#453638',OUT.skirt('#ff9cc6','#ffffff','#1f1a22','#1f1a22',SKIN,{bow:'#ffffff'}))],
   ['Jennie','Thần thái, có hai lọn vàng',girl(long({streak:'#f1d59a'}),'#3a2620','#7a5340',OUT.skirt('#1f1a22','#f3eef0','#2a242e','#1f1a22',SKIN,{tweed:1,btn:GOLD,neck:'#ffffff'}),{eye:{t:.11,h:.96},smirk:.01})],
   ['Rosé','Tóc vàng, giọng hát mê ly',girl(long({wave:.7}),'#d9ad66','#fff0c2',OUT.skirt('#f7d5e4','#c42a72','#ff8cc0','#ffffff',SKIN,{glit:1}),{s:.97,brow:{c:'#a87c4c',t:.04,w:5}})],
   ['Lisa','Nhảy bốc lửa, mái bằng',girl(long({bang:2,len:.75}),'#e08a3c','#ffd08a',OUT.skirt('#1f1a22','#ff5fa2','#c42a72','#1f1a22',SKIN,{glit:1,neck:'#ff5fa2'}),{s:.97,grin:1,skin:'#fad9bb',eye:{w:1.12,h:1.1}})]]},
- txt:{n:'TXT',full:'TOMORROW X TOGETHER',cl:['#2a7fd0','#7ad8f0','#ffd3ec'],gift:'gaytxt',song:3,m:[
+ txt:{mv:['P9tKTxbgdkk',0],n:'TXT',full:'TOMORROW X TOGETHER',cl:['#2a7fd0','#7ad8f0','#ffd3ec'],gift:'gaytxt',song:3,m:[
   ['Yeonjun','Anh cả, dân chơi thời trang',guy('wolf','#3b86d6','#a4dcff',OUT.jacket('#f08ab8','#ffffff','#ffd76a','#4f78b8',W0,{badge:'#ffffff',open:.4}),{s:1.01,ear:'#dfe6ea',smirk:.01,eye:{t:.1}})],
   ['Soobin','Trưởng nhóm, cao mà hiền',guy('crop','#231b1f','#5a4a52',OUT.knit('#bfe3ff','#5fa8e0','stripe','#f3ead9',W0),{s:1.07,skin:'#fde6d6',grin:1,eye:{w:1.08,h:1.02,t:-.02}})],
   ['Beomgyu','Tóc dài lãng tử, hay chọc',guy('wolf','#4a2f22','#a87850',OUT.jacket('#6a8f5c','#fff6df','#e8d9a8','#7a5c40','#4a3029',{rib:1,open:.42}),{s:1.01,eye:{w:1.1,h:1.08,t:-.03}})],
   ['Taehyun','Mắt to, nói câu nào chắc câu đó',guy('part','#8c1f33','#e0566f',OUT.jacket('#31405e','#dff0ff','#8fc4f0','#31405e',B0,{tie:'#e0566f'}),{s:.99,eye:{w:1.12,h:1.1}})],
   ['HUENINGKAI','Em út, mê thú bông',guy('perm','#c08f4c','#ffe6a6',OUT.knit('#ffe27a','#ffffff','plain','#5f8fd0',W0,{logo:'#ff8fb0',col:'#ffffff'}),{s:1.06,skin:'#fde6d6',grin:1,brow:{c:'#8f6b40',t:.04,w:7}})]]},
- aespa:{n:'aespa',cl:['#1b1f5c','#7a5cff','#8df0ff'],gift:'gayaespa',song:4,m:[
+ aespa:{mv:['phuiiNCxRMg',0],n:'aespa',cl:['#1b1f5c','#7a5cff','#8df0ff'],gift:'gayaespa',song:4,m:[
   ['KARINA','Trưởng nhóm, đẹp như tranh',girl(long({}),'#17131a','#3f3646',OUT.skirt('#23202e','#b8c4ff','#7a5cff','#23202e',SKIN,{glit:1,neck:'#dfe6ea'}),{s:.98,mole:[.035,-.155]})],
   ['GISELLE','Rap ngầu, tóc ngắn tím',girl('bob','#4b2a5e','#a878d8',OUT.skirt('#dfe3f2','#7a5cff','#3a3560','#ffffff',SKIN,{in:'#7a5cff',btn:'#ffffff'}),{smirk:.01,eye:{t:.09}})],
   ['WINTER','Nhỏ nhắn mà hát to',girl(withO(CUT.bob,{side:14}),'#d3cdd6','#ffffff',OUT.skirt('#8df0ff','#ffffff','#e9f7ff','#ffffff',SKIN,{glit:1,bow:'#7a5cff'}),{s:.93,brow:{c:'#a89a9e',t:.02,w:5}})],
   ['NINGNING','Em út, ăn món gì cũng khen',girl(long({wave:1,bang:3}),'#6e2a2a','#c86a52',OUT.skirt('#ff8fd0','#23202e','#23202e','#23202e',SKIN,{plaid:'#ff8fd0',neck:'#23202e'}),{s:.93,grin:1})]]},
- skz:{n:'Stray Kids',cl:['#1a0d10','#b5202a','#ff7a3c'],gift:'gayskz',song:5,m:[
+ skz:{mv:['TQTlCHxyuu8',0],n:'Stray Kids',cl:['#1a0d10','#b5202a','#ff7a3c'],gift:'gayskz',song:5,m:[
   ['Bang Chan','Trưởng nhóm, lo cho cả hội',guy('perm','#c79f62','#f8e6b8',OUT.jacket('#1d1a20','#1d1a20','#c9ced6','#1d1a20',B0,{neck:'#dfe6ea',open:.4}),{s:1.0,grin:1,ear:'#dfe6ea',brow:{c:'#7a5a38',t:.05,w:8}})],
   ['Lee Know','Thương mèo nhất nhóm',guy('part','#4b2c22','#a8674c',OUT.jacket('#8c1f2a','#f6f3ee','#1d1a20','#26222a',B0,{badge:GOLD}),{s:1.0,smirk:.012,eye:{w:1.1,h:1.0,t:.07}})],
   ['Changbin','Rap như súng liên thanh, ăn khoẻ',guy('spike','#1a1517','#3e3337',OUT.knit('#26222a','#e5392f','two','#26222a',B0,{arm:'#26222a',chain:GOLD}),{s:.97,bt:.12,bw:9,skin:'#f6d3b2'})],
