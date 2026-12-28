@@ -32,7 +32,7 @@ function music(){
 const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}};
 
 /* =================== TIẾN TRÌNH =================== */
-const KEY='banhmi-thai-an-v1', fresh=()=>({day:1,money:0,up:{},stars:{},served:0,mute:false,music:true,taught:false,seen:{},last:{},own:[],wear:{},deco:{bang:'do',quay:'ngoc',them:[]},season:'noel',place:'hoian'});
+const HASH0=location.hash;const KEY='banhmi-thai-an-v1', fresh=()=>({day:1,money:0,up:{},stars:{},served:0,mute:false,music:true,taught:false,seen:{},last:{},own:[],wear:{},deco:{bang:'do',quay:'ngoc',them:[]},season:'noel',place:'hoian'});
 let save=fresh();const season=()=>SEASONS[save.season]||SEASONS.noel,place=()=>PLACES[save.place]||PLACES.hoian;let chal=null;const today=()=>G?G.d:chal?chal.d:save.day;
 // bản lưu nhận từ mã hoặc link: chỉ giữ dữ liệu hợp lệ
 const clean=o=>{
@@ -43,10 +43,58 @@ const clean=o=>{
   if(Array.isArray(o.own))f.own=[...new Set(o.own.map(String))].filter(id=>{const[a,b]=id.split(':');return has(SLOTS,a)?has(SLOTS[a][1],b):has(DECO,a)&&has(DECO[a],b)});
   for(const w in STAFF)for(const a in SLOTS){const v=ob(ob(o.wear)[w])[a];if(v===''||typeof v==='string'&&has(SLOTS[a][1],v))(f.wear[w]||(f.wear[w]={}))[a]=v}
   const d=ob(o.deco);for(const a of['bang','quay'])if(has(DECO[a],d[a]))f.deco[a]=d[a];if(Array.isArray(d.them))f.deco.them=Object.keys(DECO.them).filter(k=>d.them.includes(k));
-  if(has(SEASONS,o.season))f.season=o.season;if(has(PLACES,o.place))f.place=o.place;return f};
+  if(has(SEASONS,o.season))f.season=o.season;if(has(PLACES,o.place))f.place=o.place;
+  if(/^[a-z0-9]{6,20}$/.test(o.id))f.id=o.id;f.at=n(o.at,Date.now());f.kept=n(o.kept,9999);return f};
 const pack=()=>btoa(JSON.stringify(save)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const unpack=t=>{try{const o=JSON.parse(atob(String(t).trim().replace(/^[^]*#luu=/,'').replace(/\s/g,'').replace(/-/g,'+').replace(/_/g,'/')));return o&&typeof o==='object'&&o.day>0?clean(o):null}catch(e){return null}};
-const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+/* Lưu 2 kho trên máy: localStorage (ghi tức thì) và IndexedDB (dự phòng). Lúc mở game lấy bản mới nhất. */
+const okSave=o=>o&&typeof o==='object'&&o.day>0?o:null,read=k=>{try{return okSave(JSON.parse(localStorage.getItem(k)))}catch(e){return null}};
+const norm=o=>{const D=fresh(),s={...D,...o};for(const k of['wear','deco'])s[k]={...D[k],...s[k]};return s};
+let idb=null,idbBusy=false,idbNext=null,badLS=false,badDB=false;
+const openDB=()=>idb||(idb=new Promise((ok,no)=>{const r=indexedDB.open(KEY,1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=r.onblocked=()=>no(r.error)}));
+const readDB=async()=>{try{const d=await openDB();return await new Promise(ok=>{const r=d.transaction('s').objectStore('s').get('save');r.onsuccess=()=>{try{ok(okSave(JSON.parse(r.result)))}catch(e){ok(null)}};r.onerror=()=>ok(null)})}catch(e){badDB=true;return null}};
+const writeDB=async t=>{idbNext=t;if(idbBusy)return;idbBusy=true;
+  try{const d=await openDB();while(idbNext!==null){const v=idbNext;idbNext=null;await new Promise((ok,no)=>{const x=d.transaction('s','readwrite');x.objectStore('s').put(v,'save');x.oncomplete=ok;x.onerror=x.onabort=no})}badDB=false}catch(e){badDB=true;idb=null}idbBusy=false};
+const store=()=>{if(!save.id)save.id=(Math.random().toString(36).slice(2)+Date.now().toString(36)).slice(0,16);save.at=Math.max((save.at||0)+1,Date.now());
+  const t=JSON.stringify(save);try{localStorage.setItem(KEY,t);badLS=localStorage.getItem(KEY)!==t}catch(e){badLS=true}writeDB(t);later()};
+// game mở ở tab khác đã lưu bản mới hơn: nhận bản đó, đừng ghi đè dữ liệu cũ lên
+function adopt(o){if(!o||!((o.at||0)>(save.at||0))||mode==='fly')return;
+  const p=save.pend||0;save=norm(o);
+  if(G){if((save.pend||0)!==p){save.money+=save.pend||0;save.pend=0;G.kept=G.cash;store()}return}
+  dressWorld();dressStaff();if(over.hidden&&!fitOn)screenHome()}
+const sync=()=>adopt(read(KEY));
+/* =================== TÀI KHOẢN: bản lưu trên mạng (Firebase, gói miễn phí) ===================
+   CLOUD là địa chỉ công khai, không phải bí mật: quyền đọc ghi do luật trong database.rules.json giữ.
+   Không bao giờ ghi mật khẩu vào mã nguồn hay vào máy, chỉ giữ thẻ đăng nhập. */
+const CLOUD=null; // {key:'...',db:'https://....firebasedatabase.app'}
+const ACC=KEY+'-tk';let acc=null,tok=null,tokEnd=0,etag=null,dirty=false,pushT=0,pushing=false,asking=false,cloudAt=0;
+try{acc=CLOUD&&JSON.parse(localStorage.getItem(ACC))}catch(e){}
+const keepAcc=()=>{try{acc?localStorage.setItem(ACC,JSON.stringify(acc)):localStorage.removeItem(ACC)}catch(e){}};
+const post=async(u,b)=>{const r=await fetch(u+'?key='+CLOUD.key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error(j.error&&j.error.message||'HTTP '+r.status),{auth:r.status===400||r.status===403});return j};
+async function token(){if(tok&&Date.now()<tokEnd)return tok;
+  const j=await post('https://securetoken.googleapis.com/v1/token',{grant_type:'refresh_token',refresh_token:acc.rt});acc.rt=j.refresh_token;keepAcc();tokEnd=Date.now()+(j.expires_in-120)*1e3;return tok=j.id_token}
+const slot=async()=>`${CLOUD.db}/saves/${acc.uid}.json?auth=${await token()}`;
+// lấy bản trên mạng về; cùng một người chơi thì giữ bản đi xa hơn, khác người chơi thì hỏi
+async function pull(){if(!acc||asking)return;
+  const r=await fetch(await slot(),{headers:{'X-Firebase-ETag':'true'},cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);etag=r.headers.get('ETag');settle(okSave(await r.json()))}
+function settle(raw){
+  if(!raw){if(save.served||save.money){dirty=true;later()}return}
+  const o=clean(raw);cloudAt=Date.now();
+  if(!save.served&&!save.money)return useCloud(o);
+  if(o.id!==save.id){if(G){etag=null;return}asking=true;found=o;return screenFound(true)}
+  if(o.served>save.served||o.served===save.served&&o.at>(save.at||0)&&!dirty)return useCloud(o);
+  if((save.at||0)>o.at){dirty=true;later()}}
+function useCloud(o){o.at=Math.max(o.at,(save.at||0)+1);if(G&&save.pend)o.pend=save.pend;[o.mute,o.music]=[save.mute,save.music];dirty=false;adopt(o);const t=JSON.stringify(save);try{localStorage.setItem(KEY,t)}catch(e){}writeDB(t)}
+const later=()=>{if(!acc)return;dirty=true;if(!pushT&&!asking)pushT=setTimeout(push,3000)};
+async function push(){clearTimeout(pushT);pushT=0;if(!acc||!dirty||asking)return;if(pushing){pushT=setTimeout(push,1000);return}pushing=true;dirty=false;let again=0;
+  try{if(!etag)await pull();
+    if(!asking){const r=await fetch(await slot(),{method:'PUT',keepalive:true,headers:{'Content-Type':'application/json','X-Firebase-ETag':'true',...(etag?{'if-match':etag}:{})},body:JSON.stringify(save)});
+      if(r.status===412){etag=r.headers.get('ETag');dirty=true;settle(okSave(await r.json()));again=dirty?500:0} // máy khác vừa lưu
+      else if(!r.ok)throw Error('HTTP '+r.status);else{etag=r.headers.get('ETag');cloudAt=Date.now()}}
+  }catch(e){dirty=true;if(e.auth){acc=null;tok=null;keepAcc();if(mode==='home'&&over.hidden)homeUI()}else again=15000}
+  pushing=false;if(acc&&dirty&&!asking){clearTimeout(pushT);pushT=setTimeout(push,again||3000)}}
+const pullSoon=()=>{if(acc&&!dirty&&!pushing)pull().catch(()=>{})};
+addEventListener('online',()=>{if(dirty)push();else pullSoon()});
 const UPS=[
  {k:'lo',n:'Lò đất của Tôm',t:'Bánh chín nhanh hơn',c:[100,200,340,520,760]},{k:'dao',n:'Dao xịn của Cherry',t:'Châm topping nhanh hơn',c:[100,190,320,500,720]},
  {k:'tra',n:'Trà đá của Xoài',t:'Khách kiên nhẫn hơn',c:[120,220,360,540,780]},{k:'loa',n:'Áo gấm của sếp',t:'Sếp ra tay sớm và lâu hơn',c:[180,340,560]},{k:'den',n:'Đèn lồng Hội An',t:'Quán đẹp hơn, thêm tiền boa',c:[140,280,460]}];
@@ -248,7 +296,7 @@ function startDay(){
 const layoutKeep=()=>{const m=mode;buildTable();placeStaffHome();mode=m};
 const placeStaffHome=()=>{const m=mode;mode='home';placeStaff();mode=m};
 function hud(){
-  if(save.pend!==G.cash){save.pend=G.cash;store()} // ghi ngay từng đồng, lỡ thoát giữa ngày vẫn còn
+  const pd=G.cash-(G.kept||0);if(save.pend!==pd){save.pend=pd;store()} // ghi ngay từng đồng, lỡ thoát giữa ngày vẫn còn
   $('#cash').textContent=k$(G.cash);$('#goal').textContent='/ '+k$(G.goal);$('#money i').style.transform=`scaleX(${Math.min(1,G.cash/G.goal)})`;
   const f=G.power>=1&&G.boss<=0;$('#boss').style.setProperty('--p',(G.boss>0?G.boss/bossT():G.power)*100+'%');cls($('#boss'),'full',f);
 }
@@ -513,7 +561,7 @@ function screenHome(){
 }
 const kbtn=(a,t,ic)=>`<button class="ico" data-a="${a}"><svg viewBox="0 0 32 32" aria-hidden="true">${ic}</svg>${t}</button>`;
 const GEAR='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4a2a1f" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>';
-function homeUI(){snd=homeUI;home.hidden=false;const ch=invite;home.innerHTML=`${ch?`<button class="big gold" data-a="duel">Nhận kèo: vượt ${k$(ch.c)}</button>`:''}<button class="big" data-a="play">${save.day>1?'Vào quầy, ngày '+save.day:'Vào quầy'}</button><div class="row">
+function homeUI(){noHash();snd=homeUI;home.hidden=false;const ch=invite,rk=CLOUD||save.served>0||inApp?risk():'';home.innerHTML=`${rk?`<button class="rk" data-a="${CLOUD?'signin':'keep'}">${rk}</button>`:''}${ch?`<button class="big gold" data-a="duel">Nhận kèo: vượt ${k$(ch.c)}</button>`:''}<button class="big" data-a="play">${save.day>1?'Vào quầy, ngày '+save.day:'Vào quầy'}</button><div class="row">
   ${kbtn('fit','Tủ đồ','<path d="M11 5l-7 4 3 6 3-1v13h12V14l3 1 3-6-7-4c-1 3-9 3-10 0Z" fill="#ff8fb0"/>')}${kbtn('shop','Quán','<path d="M5 6h22l2 8H3Z" fill="#e5392f"/><path d="M6 15h20v12H6Z" fill="#fff"/><path d="M18 18h5v9h-5Z" fill="#a8703f"/><path d="M9 18h6v5H9Z" fill="#8ecdb9"/>')}${kbtn('go2','Đi bán','<path d="M16 3c-6 0-10 4-10 10 0 7 10 16 10 16s10-9 10-16c0-6-4-10-10-10Z" fill="#e5392f"/><circle cx="16" cy="13" r="4" fill="#fff"/>')}${kbtn('book','Sổ tay','<path d="M6 4h17a3 3 0 0 1 3 3v21H9a3 3 0 0 1-3-3Z" fill="#8ecdb9"/><path d="M11 11h10M11 16h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>')}</div><button id="gear" data-a="set" aria-label="Cài đặt">${GEAR}</button>`}
 /* ---- sửa soạn: quán và trang phục ---- */
 const tabs=(cur,a,l)=>`<div class="tabs" role="tablist">${l.map(([k,n])=>`<button role="tab" aria-selected="${k===cur}" data-a="${a}" data-t="${k}">${n}</button>`).join('')}</div>`;
@@ -584,15 +632,41 @@ async function send(){
   try{const f=shareB&&new File([shareB],'banh-mi-thai-an.png',{type:'image/png'});if(f&&navigator.canShare?.({files:[f],text}))return await navigator.share({files:[f],title:d.title,text:text+' '+url});if(navigator.share)return await navigator.share(d)}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(text+' '+url);note('Đã chép lời mời kèm link, dán vào tin nhắn là xong.')}catch(e){const el=$('#sh');if(el){el.textContent=url;el.style.userSelect=el.style.webkitUserSelect='text'}}}
 function saveImg(){const go=b=>{const a=document.createElement('a');a.href=b?URL.createObjectURL(b):shareCv.toDataURL();a.download='banh-mi-thai-an.png';a.click();note('Nếu máy không tự tải, bạn nhấn giữ vào ảnh để lưu.')};go(shareB)}
-function screenSet(){snd=screenSet;card(`<h2>Cài đặt</h2>${sndRow()}${save.served?`<p>Đã bán ${save.served} ổ, két có ${k$(save.money)}</p><button class="alt" data-a="keep">Sao lưu, chuyển máy</button><button class="alt" data-a="reset">Chơi lại từ đầu</button>`:'<button class="alt" data-a="keep">Khôi phục bản lưu</button>'}<button class="big" data-a="close">Xong</button>`)}
+function screenSet(){snd=screenSet;card(`<h2>Cài đặt</h2>${sndRow()}${CLOUD?`<button class="alt" data-a="signin">${acc?'Tài khoản: '+acc.u:'Đăng nhập'}</button>`:''}${save.served?`<p>Đã bán ${save.served} ổ, két có ${k$(save.money)}</p><button class="alt" data-a="keep">Sao lưu, chuyển máy</button><button class="alt" data-a="reset">Chơi lại từ đầu</button>`:'<button class="alt" data-a="keep">Khôi phục bản lưu</button>'}<button class="big" data-a="close">Xong</button>`)}
 /* ---- sao lưu và chuyển máy ---- */
 let found=null;
-function screenKeep(){const has=save.served>0;
-  card(`<h2>Giữ đồ cày được</h2><p>Game tự lưu trên máy này. Muốn chơi tiếp ở máy khác hoặc phòng khi mất dữ liệu, chép link lưu rồi gửi cho chính mình.</p>${has?'<button class="big" data-a="copySave">Chép link lưu</button>':''}<label class="lb" for="code">Có link lưu rồi? Dán vào đây</label><textarea id="code" rows="2" autocomplete="off" spellcheck="false"></textarea><button class="alt" data-a="loadSave">Khôi phục</button><p id="sh" role="status"></p><button class="${has?'alt':'big'}" data-a="close">Xong</button>`)}
-async function copySave(){const u=URL0+'#luu='+pack();try{await navigator.clipboard.writeText(u);note('Đã chép! Dán vào tin nhắn gửi cho mình để giữ nha.')}catch(e){const t=$('#code');t.value=u;t.focus();t.select();note('Máy chưa cho chép tự động, bạn chép dòng trong ô nhé.')}}
-function screenFound(){card(`<h2>Có bản lưu nè</h2><p style="font-size:19px">Bản lưu: ngày <b>${found.day}</b>, két <b>${k$(found.money)}</b>, ${found.own.length} món đồ.</p><p>Máy này đang có: ngày <b>${save.day}</b>, két <b>${k$(save.money)}</b>. Dùng bản lưu thì dữ liệu trên máy này sẽ bị thay.</p><button class="big" data-a="useSave">Dùng bản lưu</button><button class="alt" data-a="close">Giữ dữ liệu máy này</button>`)}
+const UA=navigator.userAgent,IOS=/iPhone|iPad|iPod/.test(UA)||/Macintosh/.test(UA)&&navigator.maxTouchPoints>1,alone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const inApp=(UA.match(/Zalo|Messenger|Instagram|TikTok|musical_ly|FBAN|FBAV|FB_IAB|Line\//i)||[])[0],appName=!inApp?'':/zalo/i.test(inApp)?'Zalo':/insta/i.test(inApp)?'Instagram':/tik|musi/i.test(inApp)?'TikTok':/line/i.test(inApp)?'LINE':/messenger/i.test(UA+(/FBAN\/Messenger|Orca/i.test(UA)?'messenger':''))?'Messenger':'Facebook';
+let inst=null;if(!IOS){const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.append(l)}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e});addEventListener('appinstalled',()=>{inst=null});
+const saveUrl=()=>URL0+'#luu='+pack(),noHash=()=>{if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}};
+// chỗ đang chơi có dễ mất dữ liệu không
+const risk=()=>acc?'':CLOUD?'Đăng nhập để giữ tiền':badLS&&badDB?'Máy đang chặn lưu dữ liệu':inApp?`Mở trong ${appName} dễ mất tiền`:IOS&&!alone&&!save.kept?'Giữ tiền cho chắc nha':'';
+function screenKeep(){const has=save.served>0,br=IOS?'Safari':'Chrome';
+  const tip=badLS&&badDB?'Trình duyệt này không cho lưu, có thể do đang ẩn danh. Chép link lưu trước khi tắt game nhé.':inApp?`Bạn đang mở game trong ${appName}, chỗ này có thể tự xoá dữ liệu. ${has?'Chép link lưu':'Mở game'} rồi ${has?'dán vào':'chơi bằng'} ${br}${has?', tiền và đồ đi theo hết':''}.`:IOS&&!alone?'Safari có thể tự xoá dữ liệu nếu lâu không chơi. Ngay lúc này, bấm nút Chia sẻ của Safari, chọn "Thêm vào MH chính", rồi luôn chơi từ biểu tượng đó. Tiền sẽ đi theo.':'Game tự lưu trên máy này. Lâu lâu cất thêm một bản vào tin nhắn, lỡ máy bị xoá dữ liệu thì bấm vào là có lại.';
+  if(has&&IOS&&!alone&&!inApp)try{history.replaceState(null,'',location.pathname+'#luu='+pack())}catch(e){} // biểu tượng màn hình chính mang theo bản lưu
+  card(`<h2>Giữ đồ cày được</h2><p>${tip}</p>${inst?'<button class="big" data-a="install">Cài game vào máy</button>':''}${has?`<button class="${inst?'alt':'big'}" data-a="copySave">Chép link lưu</button>${navigator.share?'<button class="alt" data-a="sendSave">Gửi link lưu cho mình</button>':''}`:''}<p id="sh" role="status"></p><label class="lb" for="code">Có link lưu rồi? Dán vào đây</label><textarea id="code" rows="2" autocomplete="off" spellcheck="false"></textarea><button class="alt" data-a="loadSave">Khôi phục</button><button class="${has?'alt':'big'}" data-a="close">Xong</button>`)}
+const keptNow=()=>{save.kept=save.day;store()};
+async function copySave(){const u=saveUrl();try{await navigator.clipboard.writeText(u);keptNow();note(inApp?`Đã chép! Giờ mở ${IOS?'Safari':'Chrome'} rồi dán vào ô địa chỉ.`:'Đã chép! Dán vào tin nhắn gửi cho mình để giữ nha.')}catch(e){const t=$('#code');t.value=u;t.focus();t.select();note('Máy chưa cho chép tự động, bạn chép dòng trong ô nhé.')}}
+async function sendSave(){try{await navigator.share({title:'Bản lưu Bánh mì Thái An',text:`Bản lưu ngày ${save.day}, két ${k$(save.money)}`,url:saveUrl()});keptNow();note('Xong! Cần lấy lại thì bấm vào link đó.')}catch(e){if(e.name!=='AbortError')copySave()}}
+async function install(){const e=inst;if(!e)return;inst=null;e.prompt();try{await e.userChoice}catch(_){}if(!over.hidden&&$('#code'))screenKeep()}
+function screenFound(net){card(`<h2>Có bản lưu nè</h2><p style="font-size:19px">${net?'Trên tài khoản':'Bản lưu'}: ngày <b>${found.day}</b>, két <b>${k$(found.money)}</b>, ${found.own.length} món đồ.</p><p>Máy này đang có: ngày <b>${save.day}</b>, két <b>${k$(save.money)}</b>. Chọn một bản, bản kia sẽ bị thay.</p><button class="big" data-a="useSave">${net?'Dùng bản trên tài khoản':'Dùng bản lưu'}</button><button class="alt" data-a="keepMine">Giữ dữ liệu máy này</button>`)}
 function loadSave(){found=unpack($('#code').value);found?screenFound():note('Link này không đọc được. Bạn chép lại cho đủ nhé.')}
-function useSave(){if(!found)return;const m=[save.mute,save.music];save=found;[save.mute,save.music]=m;found=null;store();dressWorld();dressStaff();screenHome();sfx.win()}
+function useSave(){if(!found)return;const m=[save.mute,save.music];save=found;[save.mute,save.music]=m;found=null;asking=false;store();dressWorld();dressStaff();screenHome();sfx.win()}
+function keepMine(){const a=asking;asking=false;found=null;over.hidden=true;homeUI();if(a)store()}
+/* ---- đăng nhập ---- */
+function screenLogin(){card(`<h2>Đăng nhập</h2><p>Tiền và đồ sẽ nằm trong tài khoản. Máy có bị xoá dữ liệu thì đăng nhập lại là có.</p><form class="opts"><label class="lb" for="tk">Tài khoản</label><input id="tk" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"><label class="lb" for="mk">Mật khẩu</label><input id="mk" type="password" autocomplete="current-password"><p id="sh" role="status"></p><button class="big" data-a="login">Vào</button></form><button class="alt" data-a="close">Để sau</button>`)}
+over.addEventListener('submit',e=>e.preventDefault());let logging=false;
+async function login(){const u=$('#tk').value.trim().toLowerCase(),p=$('#mk').value;if(logging)return;if(!/^[a-z0-9_.]{3,20}$/.test(u)||p.length<6)return note('Tài khoản hoặc mật khẩu chưa đúng.');
+  logging=true;note('Đang vào...');
+  try{const j=await post('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword',{email:u+'@banhmi.example',password:p,returnSecureToken:true});
+    acc={u,uid:j.localId,rt:j.refreshToken};tok=j.idToken;tokEnd=Date.now()+(j.expiresIn-120)*1e3;etag=null;keepAcc();
+    try{await pull()}catch(e){dirty=true;later()}
+    if(!asking)screenAcc()}
+  catch(e){note(/TOO_MANY/.test(e.message)?'Thử sai nhiều quá, đợi vài phút nhé.':e.auth?'Tài khoản hoặc mật khẩu chưa đúng.':'Mạng yếu, thử lại nhé.')}
+  logging=false}
+function screenAcc(){card(`<h2>Chào ${acc.u}!</h2><p style="font-size:19px">Ngày <b>${save.day}</b>, két <b>${k$(save.money)}</b></p><p>Từ giờ bán tới đâu, tài khoản lưu tới đó. Nhớ có mạng lúc chơi nha.</p><button class="big" data-a="close">Chơi thôi</button><button class="alt" data-a="logout">Đăng xuất</button>`)}
+async function logout(){if(dirty){note('');await push()}clearTimeout(pushT);pushT=0;acc=tok=etag=null;dirty=false;keepAcc();over.hidden=true;homeUI()}
 function screenDay(){chal=null;const d=save.day,nw=[...TK.filter(k=>TOP[k].d===d),...LK.filter(k=>LOAVES[k].d===d),...DK.filter(k=>DRINK[k].d===d)],pl=Object.keys(PLACES).filter(k=>d>1&&PLACES[k].d===d);
   card(`<h2>Ngày ${d}</h2><img src="${IMG.xoai}" alt="Xoài" style="height:130px;margin:auto"><p style="font-size:19px">Hôm nay mình bán <b>${k$(goalOf(d))}</b> nha!</p>${d>1?nw.map(k=>`<div class="new"><img src="${IMG[k]}" alt="">Món mới: ${(TOP[k]||LOAVES[k]||DRINK[k]).n}</div>`).join(''):''}${pl.map(k=>`<p>Mở thêm chỗ bán: <b>${PLACES[k].n}</b></p>`).join('')}${d===3?'<p>Pha nước: chạm bình để rót, rồi khuấy ly 3 vòng.</p>':''}${d===2?'<p>Mẹo: chạm vào Xoài, Tôm, Cherry để được giúp.</p>':''}<button class="big" data-a="go">Bắt đầu</button>`)}
 function screenPause(){snd=screenPause;card(`<h2>Nghỉ tay xíu</h2><button class="big" data-a="resume">Bán tiếp</button>${sndRow()}<div class="row"><button class="alt" data-a="go">Bán lại từ đầu ngày</button><button class="alt" data-a="home">Ra ngoài</button></div>`)}
@@ -600,19 +674,19 @@ function screenDuel(){chal=invite;card(`<h2>Kèo thách đấu</h2><img src="${I
 let E=null;
 function endDay(){
   G.pause=true;ring(null);napFace(false);parG.clear();if(boss.visible)boss.visible=false;const s=G.cash>=G.goal*1.8?3:G.cash>=G.goal*1.35?2:G.cash>=G.goal?1:0;E={d:G.d,s,cash:G.cash,goal:G.goal,served:G.served,lost:G.lost,best:G.best,chal:G.chal&&{...G.chal,win:G.cash>G.chal.c}};
-  save.money+=G.cash;save.pend=0;if(!G.chal){save.stars[G.d]=Math.max(save.stars[G.d]||0,s);if(s)save.day=G.d+1}else if(E.chal.win)invite=null;store();if(s)sfx.win();screenEnd()}
+  save.money+=G.cash-(G.kept||0);save.pend=0;if(!G.chal){save.stars[G.d]=Math.max(save.stars[G.d]||0,s);if(s)save.day=Math.max(save.day,G.d+1)}else if(E.chal.win)invite=null;store();if(s)sfx.win();screenEnd()}
 function screenEnd(){
   const y=over.hidden?0:over.scrollTop,q=['Chưa đủ chỉ tiêu. Không sao, mai mình gỡ lại.','Được đó. Mai làm tốt hơn nữa nha.','Quá ổn. Đúng chất quán của tôi.','Đỉnh. Buôn may bán đắt!'][E.s];
   card(`<h2>${E.chal?E.chal.win?'Thắng kèo!':'Thua xíu xiu':E.s?`Xong ngày ${E.d}!`:'Suýt được rồi'}</h2><div class="stars">${[1,2,3].map(i=>`<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 19l14-2Z" fill="${i<=E.s?'#f5b82e':'#ecdfc3'}" stroke="${i<=E.s?'#f5b82e':'#ecdfc3'}" stroke-width="4" stroke-linejoin="round"/></svg>`).join('')}</div>
    <div class="stats"><div><b>${k$(E.cash)}</b>mục tiêu ${k$(E.goal)}</div><div><b>${E.served}</b>khách vui</div><div><b>${E.lost}</b>bỏ về</div></div><div class="boss"><img src="${IMG.boss}" alt="Sếp Thái An"><p>${q}</p></div>
-   <button class="big" data-a="${E.chal&&!E.chal.win?'duel':'next'}">${E.chal?E.chal.win?'Bán tiếp ngày '+save.day:'Gỡ kèo':E.s?'Qua ngày '+save.day:'Bán lại ngày '+E.d}</button><div class="row"><button class="alt" data-a="share">Khoe điểm</button><button class="alt" data-a="home">Ra ngoài</button></div><p><b>Nâng cấp quán</b>, két có ${k$(save.money)}</p>
+   <button class="big" data-a="${E.chal&&!E.chal.win?'duel':'next'}">${E.chal?E.chal.win?'Bán tiếp ngày '+save.day:'Gỡ kèo':E.s?'Qua ngày '+save.day:'Bán lại ngày '+E.d}</button><div class="row"><button class="alt" data-a="share">Khoe điểm</button><button class="alt" data-a="home">Ra ngoài</button></div>${!acc&&save.day-(save.kept||1)>=3?'<button class="rk" data-a="keep">Cất một bản lưu phòng khi mất</button>':''}<p><b>Nâng cấp quán</b>, két có ${k$(save.money)}</p>
    <div class="shop">${UPS.map(u=>{const l=lv(u.k),c=u.c[l];return`<button data-up="${u.k}" ${!c||c>save.money?'disabled':''}><b>${u.n} ${l?'cấp '+l:''}</b><small>${u.t}</small><em>${c?k$(c):'Tối đa'}</em></button>`}).join('')}</div>`);over.scrollTop=y}
 let sure=0;
 const press=e=>{const b=e.target.closest('button');if(!b)return;unlock();sfx.tap();
   if(b.dataset.up){const u=UPS.find(u=>u.k===b.dataset.up),c=u.c[lv(u.k)];if(c<=save.money){save.money-=c;save.up[u.k]=lv(u.k)+1;store();sfx.coin();screenEnd()}return}
   if(b.dataset.buy)return buy(b.dataset.buy);if(b.dataset.fit!==undefined)return putOn(b.dataset.fit);const t=b.dataset.t;
-  ({play:screenDay,keep:screenKeep,copySave,loadSave,useSave,shop:screenShop,go2:screenGo,duel:screenDuel,share:screenShare,back:screenEnd,send,saveImg,book(){who=null;screenBook()},fit:openFit,fitDone:closeFit,fitWho(){fitW=t;fitSpin=0;showFit()},fitSlot(){fitS=t;fitTop=0;showFit()},fitSeason(){delete save.wear[fitW];store();dressStaff();showFit()},bookT(){bookT=t;screenBook()},who(){who=t;screenBook()},
-   place(){save.place=t;store();dressWorld();setCam(0);screenGo()},season(){save.season=t;store();dressWorld();dressStaff();placeStaff();setCam(0);screenGo()},next:screenDay,go:startDay,home:screenHome,set:screenSet,close(){over.hidden=true;homeUI()},resume(){G.pause=false;over.hidden=true},
+  ({play:screenDay,keep:screenKeep,copySave,sendSave,install,signin:()=>acc?screenAcc():screenLogin(),login,logout,keepMine,loadSave,useSave,shop:screenShop,go2:screenGo,duel:screenDuel,share:screenShare,back:screenEnd,send,saveImg,book(){who=null;screenBook()},fit:openFit,fitDone:closeFit,fitWho(){fitW=t;fitSpin=0;showFit()},fitSlot(){fitS=t;fitTop=0;showFit()},fitSeason(){delete save.wear[fitW];store();dressStaff();showFit()},bookT(){bookT=t;screenBook()},who(){who=t;screenBook()},
+   place(){save.place=t;store();dressWorld();setCam(0);screenGo()},season(){save.season=t;store();dressWorld();dressStaff();placeStaff();setCam(0);screenGo()},next:screenDay,go(){bank();startDay()},home:screenHome,set:screenSet,close(){if(mode!=='home'&&E){noHash();return screenEnd()}over.hidden=true;homeUI()},resume(){G.pause=false;over.hidden=true},
    mute(){save.mute=!save.mute;store();snd()},music(){save.music=!save.music;store();snd()},
    reset(){if(sure){sure=0;const m=[save.mute,save.music];save=fresh();[save.mute,save.music]=m;store();dressWorld();dressStaff();screenHome()}else{sure=1;b.textContent='Chắc chưa? Chạm lại để xoá';setTimeout(()=>{sure=0;if(b.isConnected)b.textContent='Chơi lại từ đầu'},3000)}}})[b.dataset.a]?.()};
 over.addEventListener('click',press);$('#fit').addEventListener('click',press);home.addEventListener('click',press);
@@ -640,17 +714,21 @@ const quick=(s,f)=>{const b=$(s);b.addEventListener('pointerdown',e=>{unlock();i
 quick('#act',workBoard);quick('#undo',trash);quick('#boss',callBoss);$('#pause').addEventListener('click',pause);
 addEventListener('keydown',e=>{if(!G||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(e.key==='Escape'||e.key==='p'){const r=over.querySelector('[data-a=resume]');if(!over.hidden&&r)r.click();else pause();return}
   if(!ready()||e.target.closest('button')&&e.key===' ')return;const i='12345678'.indexOf(e.key),a='asd'.indexOf(e.key),q='qwe'.indexOf(e.key);if(i>=0&&G.open[i])addTop(G.open[i]);else if(a>=0&&G.loaves[a])takeBread(G.loaves[a]);else if(q>=0)serve(q);else if(e.key===' '){e.preventDefault();workBoard()}else if(e.key==='x')trash();else if('ct'.includes(e.key)){const k=e.key==='c'?'cafe':'tac';if(G.drinks.includes(k))pour(k)}else if(e.key==='v')stir()});
-for(const n of['contextmenu','dblclick','gesturestart'])document.addEventListener(n,e=>e.target.closest?.('textarea')||e.preventDefault());
-document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden){pause();ac&&ac.suspend()}else ac&&ac.resume()});
+for(const n of['contextmenu','dblclick','gesturestart'])document.addEventListener(n,e=>e.target.closest?.('textarea,input')||e.preventDefault());
+addEventListener('storage',e=>{if(e.key===KEY)sync()});addEventListener('pageshow',e=>{if(e.persisted)sync()});
+document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden){sync();pullSoon()}else if(dirty)push();if(document.hidden){pause();ac&&ac.suspend()}else ac&&ac.resume()});
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(mode==='fly')return addEventListener('fly',()=>0);layout();if(fitOn)showFit();else if(mode==='home'){if(over.hidden)tags(true)}else if(G){G.cust.forEach((c,i)=>{if(c){c.x=L.cust[i];if(c.on){c.m.position.x=c.x;placeBub(c)}}});redraw()}},80)});
 
 /* =================== KHỞI ĐỘNG =================== */
-function boot(d){
-  try{save={...fresh(),...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}if(d&&d.save)save={...fresh(),...d.save};
-  const D=fresh();for(const k of['wear','deco'])save[k]={...D[k],...save[k]};
+async function boot(d){
+  const a=read(KEY),late=readDB(),b=await Promise.race([late,new Promise(r=>setTimeout(r,900,null))]),old=read(KEY+'-bak');
+  const o=[a,b].filter(Boolean).sort((x,y)=>(y.at||0)-(x.at||0))[0]||old;
+  save=norm(d&&d.save||o||{});if(o){store();if(o.served>0)try{localStorage.setItem(KEY+'-bak',JSON.stringify(save))}catch(e){}}
   sc.fog=new T3.Fog('#cfe0fb',16,44);sc.background=new T3.Color('#cfe0fb');icons();world();dressStaff();base=new Set(sc.children);screenHome();
   try{navigator.storage?.persist?.().catch(()=>{})}catch(e){} // xin trình duyệt đừng tự dọn dữ liệu
-  if(location.hash.startsWith('#luu=')){found=unpack(location.hash);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}if(found)screenFound()}
+  if(HASH0.startsWith('#luu=')){found=unpack(HASH0);noHash();if(found&&found.id&&found.id===save.id&&found.at<=save.at)found=null; // link cũ của chính máy này: dữ liệu đang có mới hơn
+    if(found){if(alone&&!save.served)useSave();else screenFound()}}
+  late.then(adopt).then(()=>{if(acc)pull().catch(()=>{})});
   if(document.fonts)document.fonts.load('150px Lobster','Bánh mì').then(drawSign).catch(()=>{});
   requestAnimationFrame(loop);const f=$('#fade');f.style.opacity=0;setTimeout(()=>f.remove(),450);
   // nặn sẵn khách lúc rảnh để khỏi khựng khi vào ván
