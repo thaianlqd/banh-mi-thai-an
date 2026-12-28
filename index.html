@@ -47,10 +47,11 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-ac
 #act{position:fixed;left:0;top:0;height:48px;padding:0 20px;border-radius:24px;background:var(--red);color:#fff;font-weight:800;font-size:18px;white-space:nowrap;box-shadow:inset 0 -4px 0 #a81f1c;will-change:transform}
 #undo{position:fixed;left:0;top:0;width:44px;height:44px;border-radius:50%;background:var(--cream);display:grid;place-items:center}
 .bdg{position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--ok);border:3px solid #fff;display:grid;place-items:center}.bdg::before{content:"";width:13px;height:4px;border-radius:2px;background:#fff}.bdg.x{background:var(--red)}
-#mv{position:fixed;z-index:3;left:50%;top:calc(6px + env(safe-area-inset-top));width:min(calc(100vw - 8px),480px);aspect-ratio:16/9;min-height:200px;transform:translateX(-50%);border-radius:14px;overflow:hidden;background:#000}
+#mv{position:fixed;z-index:3;left:50%;top:calc(8px + env(safe-area-inset-top));width:min(calc(100vw - 16px),420px);height:80px;transform:translateX(-50%);border-radius:12px;overflow:hidden}
 #mv[hidden],#mvgo[hidden]{display:none}#mvbox,#mvbox iframe{width:100%;height:100%;border:0;display:block}
-#mvgo{position:fixed;z-index:3;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);height:48px;padding:0 24px;border-radius:24px;background:var(--red);color:#fff;font-weight:800;font-size:18px;white-space:nowrap;box-shadow:inset 0 -4px 0 #a81f1c}
-@media (orientation:landscape){#mv{left:calc(8px + env(safe-area-inset-left));transform:none;width:clamp(356px,38vw,560px)}#mvgo{left:auto;right:calc(16px + env(safe-area-inset-right));bottom:16px;transform:none}}
+#mvgo{position:fixed;z-index:3;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px}
+#mvgo button{height:48px;padding:0 18px;border-radius:24px;background:var(--red);color:#fff;font-weight:800;font-size:17px;white-space:nowrap;box-shadow:inset 0 -4px 0 #a81f1c}#mvgo #mvnx{background:var(--cream);color:var(--ink);box-shadow:inset 0 -4px 0 #e6d6b0}
+@media (orientation:landscape){#mv{left:calc(10px + env(safe-area-inset-left));top:auto;bottom:10px;transform:none;width:min(36vw,340px)}body:has(#mv:not([hidden])) #toast{bottom:auto;top:10px}#mvgo{left:auto;right:calc(16px + env(safe-area-inset-right));bottom:16px;transform:none}}
 #toast{position:fixed;left:50%;bottom:calc(12px + var(--sb));transform:translate(-50%,8px);width:max-content;max-width:92vw;background:var(--ink);color:#fff;border-radius:20px;padding:7px 16px;text-align:center;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #ring{position:absolute;left:0;top:0;width:76px;height:76px;margin:-38px;will-change:transform}
@@ -118,7 +119,7 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-ac
 <button id="undo" aria-label="Bỏ ổ bánh đang làm" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4a2a1f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
 <div id="toast" role="status"></div>
 <div id="mv" hidden><div id="mvbox"></div></div>
-<button id="mvgo" hidden>Bán tiếp</button>
+<div id="mvgo" hidden><button id="mvnx" hidden>Bài khác</button><button id="mvin">Mời vào ăn bánh</button></div>
 <div id="flash"></div>
 <div id="home" hidden></div>
 <div id="fit" hidden></div>
@@ -126,10 +127,10 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-ac
 <div id="fade">Đang dọn quán…</div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>window.THREE||document.write('<script src="three.min.js"><\/script>')</script>
-<script src="models.js?v=7"></script>
-<script src="wardrobe.js?v=7"></script>
-<script src="world.js?v=7"></script>
-<script src="groups.js?v=7"></script>
-<script src="game.js?v=7"></script>
+<script src="models.js?v=8"></script>
+<script src="wardrobe.js?v=8"></script>
+<script src="world.js?v=8"></script>
+<script src="groups.js?v=8"></script>
+<script src="game.js?v=8"></script>
 </body>
 </html>

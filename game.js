@@ -484,7 +484,7 @@ const parG=grp('par');sc.add(parG);
 const warm=k=>{let i=0;const nx=()=>{if(i<LOOKS[k].length){look(k,i++);setTimeout(nx,160)}};setTimeout(nx,300)}; // dựng sẵn từng bạn để lúc diễn không khựng
 function planDay(d){
   if(chal)return[];// nhóm chưa gặp lần lượt ghé mỗi ngày một nhóm, gặp đủ rồi thì cách ngày
-  const nw=GK.find(k=>!save.seen[k+0]),gr=!save.taught?'cortis':nw||(d%2?GK[(d>>1)%GK.length]:null),star=gr?[{k:gr,t:save.taught?5:2}]:[];if(gr){warm(gr);if(mvOK())ytApi().catch(()=>{})}if(!save.taught)return star;const a=(d<2?['sleep']:['sleep','thief','rain','school','parade']).sort(()=>Math.random()-.5).slice(0,d<2?1:d<4?2:3);return star.concat(a.map((k,i)=>({k,t:star.length?[rnd(48,54),rnd(62,68),rnd(80,86)][i]:[rnd(9,15),rnd(27,34),rnd(47,54)][i]})))}
+  const nw=GK.find(k=>!save.seen[k+0]),gr=!save.taught?'cortis':nw||(d%2?GK[(d>>1)%GK.length]:null),star=gr?[{k:gr,t:save.taught?5:2}]:[];if(gr){warm(gr);if(mvOK())spApi().catch(()=>{})}if(!save.taught)return star;const a=(d<2?['sleep']:['sleep','thief','rain','school','parade']).sort(()=>Math.random()-.5).slice(0,d<2?1:d<4?2:3);return star.concat(a.map((k,i)=>({k,t:star.length?[rnd(48,54),rnd(62,68),rnd(80,86)][i]:[rnd(9,15),rnd(27,34),rnd(47,54)][i]})))}
 function event(k){
   if(GROUPS[k])return idolShow(k);
   if(k==='rain'){G.rain=13;toast('Mưa rồi! Khách chạy vô trú, đứng chờ lâu hơn',2600);says(xoaiM,'Vô đây trú mưa ạ!',1.7);G.next=.3}
@@ -495,40 +495,42 @@ function event(k){
 }
 /* ---- CORTIS ghé quán: diễn một đoạn rồi cả nhóm xếp hàng mua bánh ---- */
 let stG=null;
-/* MV thật của từng nhóm, phát bằng trình phát nhúng chính thức của YouTube. Không mạng hoặc bị chặn thì dùng nhạc nền tự soạn */
-let ytP=null,mvP=null;
+/* Bài hát thật của từng nhóm, phát bằng thanh nhạc nhúng chính thức của Spotify. Không mạng hoặc bị chặn thì dùng nhạc nền tự soạn */
+let spP=null,mvP=null;
 const mvDo=f=>{try{mvP&&mvP.ready&&mvP.p[f]()}catch(e){}};
 const mvOK=()=>!save.mute&&save.music&&navigator.onLine!==false;
-const ytApi=()=>ytP||(ytP=new Promise((ok,no)=>{if(window.YT&&YT.Player)return ok();window.onYouTubeIframeAPIReady=ok;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytP=null;no()};document.head.append(s)}));
-function mvStop(){const m=mvP;mvP=null;$('#mv').hidden=true;$('#mvgo').hidden=true;cam.clearViewOffset();if(m){try{m.p&&m.p.destroy()}catch(e){}}$('#mvbox').innerHTML=''}
-function mvPlay(v){
-  mvStop();if(!mvOK())return;const m=mvP={on:false,ready:false,end:false};
-  ytApi().then(()=>{if(mvP!==m)return;const d=document.createElement('div');$('#mvbox').append(d);
-    m.p=new YT.Player(d,{width:'100%',height:'100%',host:'https://www.youtube-nocookie.com',videoId:v[0],playerVars:{autoplay:1,playsinline:1,start:v[1],rel:0,fs:0},events:{
-      onReady(e){if(mvP!==m)return;m.ready=true;$('#mv').hidden=false;$('#mvgo').hidden=false;try{e.target.playVideo()}catch(x){}setTimeout(()=>{if(mvP===m&&!m.on&&!m.buf)toast('Chạm nút phát trên video để nghe nhạc thật',3200)},2200)},
-      onStateChange(e){if(mvP!==m)return;m.buf=e.data===3;clearTimeout(m.w);if(m.buf)m.w=setTimeout(()=>{m.on=false},8000);if(e.data===1)m.on=true;else if(e.data===0)m.end=true},
-      onError(){if(mvP===m)mvStop()}}})}).catch(()=>{if(mvP===m)mvStop()})}
-const skyBack=()=>{mvStop();if(!stG)return;stG.visible=false;if(stG.userData.sky){stG.userData.sky=0;sc.background.copy(skyNow);sc.fog.color.copy(skyNow)}};
+const spApi=()=>spP||(spP=new Promise((ok,no)=>{window.onSpotifyIframeApiReady=ok;const s=document.createElement('script');s.src='https://open.spotify.com/embed/iframe-api/v1';s.async=true;s.onerror=()=>{spP=null;no()};document.head.append(s)}));
+const songOf=(m,i)=>'spotify:track:'+m.l[i%m.l.length];
+function mvStop(){const m=mvP;mvP=null;$('#mv').hidden=true;$('#mvnx').hidden=true;if(m){clearTimeout(m.w);try{m.p&&m.p.destroy()}catch(e){}}$('#mvbox').innerHTML=''}
+function mvNext(){const m=mvP;if(!m||!m.ready)return;m.i++;m.z=1;mvWatch(m);try{m.p.loadUri(songOf(m,m.i));m.p.play()}catch(e){}}
+const mvWatch=m=>{clearTimeout(m.w);m.w=setTimeout(()=>{m.on=false},9000)}; // bài bị kẹt thì nhạc nền chơi thay
+function mvPlay(ids){
+  mvStop();if(!mvOK())return;const m=mvP={l:ids.split(' '),i:0,on:false,ready:false};
+  spApi().then(api=>{if(mvP!==m)return;const d=document.createElement('div');$('#mvbox').append(d);$('#mv').style.opacity=0;$('#mv').hidden=false; // khung phải có mặt thì trình duyệt mới chịu tải
+    api.createController(d,{uri:songOf(m,0),width:'100%',height:80},c=>{if(mvP!==m){try{c.destroy()}catch(e){}return}m.p=c;
+      c.addListener('ready',()=>{if(mvP!==m)return;if(!m.ready){m.ready=true;$('#mv').style.opacity=1;$('#mvnx').hidden=false;setTimeout(()=>{if(mvP===m&&!m.on)toast('Chạm nút phát trên thanh nhạc để nghe bài thật',3200)},2800)}try{c.play()}catch(e){}});
+      c.addListener('playback_update',e=>{if(mvP!==m)return;const q=e.data||{};if(q.isPaused)clearTimeout(m.w);else if(q.position>0){m.on=true;mvWatch(m)}
+        if(q.position<q.duration/2)m.z=0;else if(!m.z&&q.duration&&q.position>=q.duration-80)mvNext()})})}).catch(()=>{if(mvP===m)mvStop()})}
+const skyBack=()=>{mvStop();$('#mvgo').hidden=true;cam.clearViewOffset();if(!stG)return;stG.visible=false;if(stG.userData.sky){stG.userData.sky=0;sc.background.copy(skyNow);sc.fog.color.copy(skyNow)}};
 function idolShow(gk){
   const gr=GROUPS[gk],nM=gr.m.length;G.grp=gk;kS=SONGS[gr.song];
   if(!stG){stG=stageMesh();sc.add(stG)}stG.visible=true;stG.userData.sign(gr.n,gr.cl,wide?900:600,nM>5);stG.userData.rise.visible=nM>5;const ms=gr.m.map((_,i)=>{const[m]=look(gk,i);setMood(m,'happy');stG.add(m);return m}),
     u=wide?1.5:1,row=(n,z,y,g)=>Array.from({length:n},(_,i)=>[(i-(n-1)/2)*g*u,z,y]),
     at=nM===5?wide?[[0,.5],[-1.05,0],[1.05,0],[-2.1,-.55],[2.1,-.55]]:[[0,.6],[-.7,.15],[.7,.15],[-1.2,-.7],[1.2,-.7]]:nM===4?row(4,.2,0,wide?1:.76):[...row(nM-4,.45,0,.78),...row(4,-1.25,.89,.84)],hid=['#hud','#boss','#act','#undo'],D=24*60/kS.bpm+.3,sky=1;sc.background.set('#1a1433');sc.fog.color.set('#1a1433');stG.userData.sky=1;
   G.idolOn=true;G.hold=99;kI=0;kT=0;musT=0;G.len+=5*nM;G.time+=5*nM;lay.style.opacity=0;hid.forEach(s=>$(s).style.visibility='hidden');cheer();toast(gr.n+' tới quán mình kìa!',2600);buzz([30,40,30,40,60]);
-  const flash=v=>$('#flash').style.opacity=v;const me=G;let t=0,said=0,end=false,fin=false,vo=0,sx=0,sy=0,sd=1;G.show={skip(){fin=true;t=D-.35},tap(){if(!(mvP&&mvP.ready))this.skip()}};mvPlay(gr.mv);
+  const flash=v=>$('#flash').style.opacity=v;const me=G;let t=0,said=0,end=false,fin=false,vo=0,sx=0,sy=0;G.show={skip(){if(fin)return;fin=true;t=D-.35;$('#mvgo').hidden=true;cheer();toast('Nhảy xong đói quá, vào ăn thôi!',1500)}};mvPlay(gr.mv);$('#mvgo').hidden=false;
   const done=()=>{if(end)return;end=true;ms.forEach(m=>stG.remove(m));skyBack();lay.style.opacity=1;hid.forEach(s=>$(s).style.visibility='');flash(0);if(G!==me)return;
     setCam(1);G.show=null;G.hold=0;G.idolQ=gr.m.map((_,i)=>i);G.idolMet=0;G.next=.2;for(const c of G.cust)if(c&&c.on){c.left=c.pat;placeBub(c)}toast('Cả nhóm xếp hàng mua bánh! Bán cho đủ '+nM+' bạn có quà',3400)};
   hops.push(dt=>{t+=dt;
-    // có MV thì nhóm nhảy tới khi bấm Bán tiếp hoặc hết bài
-    const mv=!fin&&mvP&&mvP.ready;if(mv&&(mvP.end||!mvP.on&&t>30)){fin=true;t=D-.35}
-    if(G!==me||t>=D&&(fin||!mv)){done();return true}music();vo+=((mv?1:0)-vo)*Math.min(1,dt*4);if(vo>.01){const r=mvP&&mvP.ready?$('#mv').getBoundingClientRect():null;if(r&&r.width){sx=wide?(r.right+4)/2:0;sy=wide?0:Math.max(0,r.bottom-H*.185);sd=wide?Math.max(1,H*.98/(W-r.right-8)):1} // chừa chỗ cho video
+    // nhóm nhảy thoải mái tới khi bấm Mời vào ăn bánh
+    const mv=!fin;if(G!==me||fin&&t>=D){done();return true}music();vo+=((mv?1:0)-vo)*Math.min(1,dt*4);if(vo>.01){if(!wide)sy=Math.max(0,H*.03);
       cam.setViewOffset(W,H,-sx*vo,-sy*vo,W,H)}
-    const b=beatNow(),th=Math.tan(cam.fov*PI/360),d=Math.max((wide?3.5:1.82)/(th*W/H),wide?7.2+vo*1.4:8)*(1+(sd-1)*vo),q=mv?.5-.5*Math.cos(t*.25):Math.min(1,t/D);
+    const b=beatNow(),th=Math.tan(cam.fov*PI/360),d=Math.max((wide?3.5:1.82)/(th*W/H),wide?7.2:8),q=mv?.5-.5*Math.cos(t*.25):Math.min(1,t/D);
     ms.forEach((m,i)=>{const e=Math.min(1,Math.max(0,(t-i*.12)/.5)),y=dance(m,b,i);m.position.set(at[i][0],(at[i][2]||0)+y+(1-e)*(1-e)*4,at[i][1]);idleFace(m,t+i)});
     cam.position.set(STX+Math.sin(q*3-1.5)*.9,1.9-q*.25,d*(1.06-q*.12)+.6);vT.set(STX,wide?1.55:1.5,-.3);cam.lookAt(vT);cam.updateMatrixWorld();
     stG.userData.beams.children.forEach((m,i)=>{m.rotation.z=Math.sin(t*1.7+i)*.42;m.rotation.x=Math.sin(t*1.1+i*2)*.2});stG.userData.fans.children.forEach((m,i)=>{m.position.y=-.35+Math.abs(Math.sin(b*PI+i*.3))*.13;m.rotation.z=Math.sin(b*PI)*.13});
     flash(t<.3?.9*(1-t/.3):!mv&&t>D-.3?.9*(t-D+.3)/.3:0);
-    if(t>2.8&&said<1){said=1;toast(gr.m.map(m=>m[0]).join(', ')+'!',2600)}if(t>5.6&&said<2){said=2;if(!mv){cheer();toast('Chạm màn hình để bỏ qua',1800)}}if(!mv&&!fin&&t>D-2.2&&said<3){said=3;cheer();toast('Nhảy xong đói bụng rồi!',1800)}
+    if(t>2.8&&said<1){said=1;toast(gr.m.map(m=>m[0]).join(', ')+'!',2600)}if(t>7&&said<2){said=2;toast('Nghe đã rồi thì mời cả nhóm vào ăn nha!',2400)}
     stG.userData.dots.position.y=Math.sin(t*.8)*.12;stG.userData.beams.children.forEach((m,i)=>m.material.opacity=.09+.15*Math.pow(1-(b+i*.5)%1,2))})}
 const idleFace=(m,t)=>{const w=t%3.1<.11?.08:1;for(const n of['eyeL','eyeR'])m.getObjectByName(n).scale.y=w};
 function idolServed(c,at){
@@ -769,7 +771,7 @@ const press=e=>{const b=e.target.closest('button');if(!b)return;unlock();sfx.tap
   if(b.dataset.up){const u=UPS.find(u=>u.k===b.dataset.up),c=u.c[lv(u.k)];if(c<=save.money){save.money-=c;save.up[u.k]=lv(u.k)+1;store();sfx.coin();screenEnd()}return}
   if(b.dataset.buy)return buy(b.dataset.buy);if(b.dataset.fit!==undefined)return putOn(b.dataset.fit);const t=b.dataset.t;
   ({play:screenDay,keep:screenKeep,copySave,sendSave,install,signin:()=>acc?screenAcc():screenLogin(),login,logout,keepMine,loadSave,useSave,shop:screenShop,go2:screenGo,duel:screenDuel,share:screenShare,back:screenEnd,send,saveImg,book(){who=null;screenBook()},fit:openFit,mixFit,fitDone:closeFit,fitWho(){fitW=t;fitSpin=0;showFit()},fitSlot(){fitS=t;fitTop=0;showFit()},fitSeason(){delete save.wear[fitW];store();dressStaff();showFit()},bookT(){bookT=t;screenBook()},who(){who=t;screenBook()},
-   place(){save.place=t;store();dressWorld();setCam(0);screenGo()},season(){save.season=t;store();dressWorld();dressStaff();placeStaff();setCam(0);screenGo()},next:screenDay,go(){bank();startDay()},home:screenHome,set:screenSet,close(){if(mode!=='home'&&E){noHash();return screenEnd()}over.hidden=true;homeUI()},resume(){mvDo('playVideo');G.pause=false;over.hidden=true},
+   place(){save.place=t;store();dressWorld();setCam(0);screenGo()},season(){save.season=t;store();dressWorld();dressStaff();placeStaff();setCam(0);screenGo()},next:screenDay,go(){bank();startDay()},home:screenHome,set:screenSet,close(){if(mode!=='home'&&E){noHash();return screenEnd()}over.hidden=true;homeUI()},resume(){mvDo('resume');G.pause=false;over.hidden=true},
    mute(){save.mute=!save.mute;store();snd()},music(){save.music=!save.music;store();snd()},
    reset(){if(sure){sure=0;const m=[save.mute,save.music];save=fresh();[save.mute,save.music]=m;store();dressWorld();dressStaff();screenHome()}else{sure=1;b.textContent='Chắc chưa? Chạm lại để xoá';setTimeout(()=>{sure=0;if(b.isConnected)b.textContent='Chơi lại từ đầu'},3000)}}})[b.dataset.a]?.()};
 over.addEventListener('click',press);$('#fit').addEventListener('click',press);home.addEventListener('click',press);
@@ -784,7 +786,7 @@ function hit(x,y){
   t({type:'tom'},V(tom.position.x,1.15,tom.position.z),.5);t({type:'cherry'},V(cherry.position.x,1.15,cherry.position.z),.5);t({type:'xoai'},V(xoaiM.position.x,1.2,xoaiM.position.z),.5);return best}
 const act=s=>({loaf:()=>takeBread(s.k),top:()=>addTop(s.k),board:()=>workBoard(),cust:()=>serve(s.i),drink:()=>pour(s.k),cup:stir,tom:()=>pet(tom,'tom'),cherry:()=>pet(cherry,'cherry'),xoai:callXoai})[s.type]();
 const fingers=new Map();
-cv.addEventListener('pointerdown',e=>{unlock();if(G&&G.show&&!G.pause)return G.show.tap();if(!ready()||e.button)return;const s=hit(e.clientX,e.clientY);if(!s)return;if(!['top','loaf','board','cup'].includes(s.type))return act(s);try{cv.setPointerCapture(e.pointerId)}catch(_){}fingers.set(e.pointerId,{s,x:e.clientX,y:e.clientY})});
+cv.addEventListener('pointerdown',e=>{unlock();if(G&&G.show&&!G.pause)return;if(!ready()||e.button)return;const s=hit(e.clientX,e.clientY);if(!s)return;if(!['top','loaf','board','cup'].includes(s.type))return act(s);try{cv.setPointerCapture(e.pointerId)}catch(_){}fingers.set(e.pointerId,{s,x:e.clientX,y:e.clientY})});
 cv.addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);if(!f||f.done)return;const dx=e.clientX-f.x;
   if(f.s.type==='cup'){f.go=(f.go||0)+Math.hypot(e.clientX-(f.lx??f.x),e.clientY-(f.ly??f.y));f.lx=e.clientX;f.ly=e.clientY;if(f.go>60){f.go=0;f.mv=1;if(ready()&&G.drink&&G.drink.st<3)stir()}return}
   if(!f.g&&Math.hypot(dx,e.clientY-f.y)>12){let src=IMG[f.s.k];
@@ -794,12 +796,12 @@ cv.addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);if(!f||f.
 const lift=(e,no)=>{const f=fingers.get(e.pointerId);if(!f)return;fingers.delete(e.pointerId);f.g&&f.g.remove();if(no||f.done||f.mv||!ready())return;if(!f.g)return act(f.s);const t=hit(e.clientX,e.clientY);if(!t)return;if(f.s.type==='board'){if(t.type==='cust')serve(t.i)}else if(t.type==='board')f.s.type==='top'?addTop(f.s.k,true):takeBread(f.s.k)};
 cv.addEventListener('pointerup',e=>lift(e));cv.addEventListener('pointercancel',e=>lift(e,true));
 const quick=(s,f)=>{const b=$(s);b.addEventListener('pointerdown',e=>{unlock();if(ready())f()});b.addEventListener('click',e=>{if(e.detail===0&&ready())f()})};
-$('#mvgo').addEventListener('click',()=>{unlock();if(G&&G.show)G.show.skip()});quick('#act',()=>workBoard(1));quick('#undo',trash);quick('#boss',callBoss);$('#pause').addEventListener('click',pause);
+$('#mvin').addEventListener('click',()=>{unlock();if(G&&G.show)G.show.skip()});$('#mvnx').addEventListener('click',()=>{unlock();mvNext()});quick('#act',()=>workBoard(1));quick('#undo',trash);quick('#boss',callBoss);$('#pause').addEventListener('click',pause);
 addEventListener('keydown',e=>{if(!G||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(e.key==='Escape'||e.key==='p'){const r=over.querySelector('[data-a=resume]');if(!over.hidden&&r)r.click();else pause();return}
   if(!ready()||e.target.closest('button')&&e.key===' ')return;const i='12345678'.indexOf(e.key),a='asd'.indexOf(e.key),q='qwe'.indexOf(e.key);if(i>=0&&G.open[i])addTop(G.open[i]);else if(a>=0&&G.loaves[a])takeBread(G.loaves[a]);else if(q>=0)serve(q);else if(e.key===' '){e.preventDefault();workBoard(1)}else if(e.key==='x')trash();else if('ct'.includes(e.key)){const k=e.key==='c'?'cafe':'tac';if(G.drinks.includes(k))pour(k)}else if(e.key==='v')stir()});
 for(const n of['contextmenu','dblclick','gesturestart'])document.addEventListener(n,e=>e.target.closest?.('textarea,input')||e.preventDefault());
 addEventListener('storage',e=>{if(e.key===KEY)sync()});addEventListener('pageshow',e=>{if(e.persisted)sync()});
-document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden){sync();pullSoon()}else if(dirty)push();if(document.hidden){mvDo('pauseVideo');pause();ac&&ac.suspend()}else ac&&ac.resume()});
+document.addEventListener('visibilitychange',()=>{last=0;if(!document.hidden){sync();pullSoon()}else if(dirty)push();if(document.hidden){mvDo('pause');pause();ac&&ac.suspend()}else ac&&ac.resume()});
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(mode==='fly')return addEventListener('fly',()=>0);layout();if(fitOn)showFit();else if(mode==='home'){if(over.hidden)tags(true)}else if(G){G.cust.forEach((c,i)=>{if(c){c.x=L.cust[i];if(c.on){c.m.position.x=c.x;placeBub(c)}}});redraw()}},80)});
 
 /* =================== KHỞI ĐỘNG =================== */
