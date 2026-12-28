@@ -138,7 +138,8 @@ function makeMan(o){
   for(const s of[-1,1]){const a=new Mk().add(cap(.068,.2),top,mt(0,-.1,0)).add(ball(),skin,mt(0,-.27,.01,.072));o.arm&&o.arm(a,s);const q=grp(s<0?'armL':'armR',s*.2,.74,0,a.mesh());q.rotation.z=s*.32;if(o.pose)o.pose(q,s);g.add(q)}
   const h=new Mk();
   h.add(ball(40,28),skin,mt(0,0,0,.44,.42,.41));
-  for(const s of[-1,1])h.add(ball(),skin,mt(s*.43,-.05,0,.06,.08,.05)).add(ball(),'#ff9c8d',mt(s*.285,-.165,.285,.075,.045,.025,0,s*.75));
+  for(const s of[-1,1])h.add(ball(),skin,mt(s*.43,-.05,0,.06,.08,.05));
+  if(o.blush!==0)for(const s of[-1,1])h.add(ball(),'#ff9c8d',mt(s*.285,-.165,.285,.075,.045,.025,0,s*.75));
   h.add(ball(10,8),mixC(skin,'#d98a68',.45),mt(0,-.11,.395,.022,.016,.016));
   if(o.style!=='bald'){h.add(new T3.SphereGeometry(1,40,24,0,2*PI,0,PI*.57),hair,mt(0,.015,-.02,.468,.455,.45,-.62));}
   else for(const s of[-1,1])h.add(ball(),hair,mt(s*.4,.03,-.1,.08,.16,.2));

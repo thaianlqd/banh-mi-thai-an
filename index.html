@@ -46,6 +46,7 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-ac
 .bub.ready{background:#d9f5d4}
 #act{position:fixed;left:0;top:0;height:48px;padding:0 20px;border-radius:24px;background:var(--red);color:#fff;font-weight:800;font-size:18px;white-space:nowrap;box-shadow:inset 0 -4px 0 #a81f1c;will-change:transform}
 #undo{position:fixed;left:0;top:0;width:44px;height:44px;border-radius:50%;background:var(--cream);display:grid;place-items:center}
+.bdg{position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--ok);border:3px solid #fff;display:grid;place-items:center}.bdg::before{content:"";width:13px;height:4px;border-radius:2px;background:#fff}.bdg.x{background:var(--red)}
 #toast{position:fixed;left:50%;bottom:calc(12px + var(--sb));transform:translate(-50%,8px);width:max-content;max-width:92vw;background:var(--ink);color:#fff;border-radius:20px;padding:7px 16px;text-align:center;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #ring{position:absolute;left:0;top:0;width:76px;height:76px;margin:-38px;will-change:transform}
@@ -119,9 +120,10 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-ac
 <div id="fade">Đang dọn quán…</div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>window.THREE||document.write('<script src="three.min.js"><\/script>')</script>
-<script src="models.js?v=5"></script>
-<script src="wardrobe.js?v=5"></script>
-<script src="world.js?v=5"></script>
-<script src="game.js?v=5"></script>
+<script src="models.js?v=6"></script>
+<script src="wardrobe.js?v=6"></script>
+<script src="world.js?v=6"></script>
+<script src="groups.js?v=6"></script>
+<script src="game.js?v=6"></script>
 </body>
 </html>
