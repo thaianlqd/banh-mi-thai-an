@@ -66,7 +66,7 @@ const sync=()=>adopt(read(KEY));
 /* =================== TÀI KHOẢN: bản lưu trên mạng (Firebase, gói miễn phí) ===================
    CLOUD là địa chỉ công khai, không phải bí mật: quyền đọc ghi do luật trong database.rules.json giữ.
    Không bao giờ ghi mật khẩu vào mã nguồn hay vào máy, chỉ giữ thẻ đăng nhập. */
-const CLOUD=null; // {key:'...',db:'https://....firebasedatabase.app'}
+const CLOUD={key:'AIzaSyB0sSrF6FLbzDS4i0mQAxc_r411mFAQ9dQ',db:'https://banh-mi-game-default-rtdb.asia-southeast1.firebasedatabase.app'};
 const ACC=KEY+'-tk';let acc=null,tok=null,tokEnd=0,etag=null,dirty=false,pushT=0,pushing=false,asking=false,cloudAt=0;
 try{acc=CLOUD&&JSON.parse(localStorage.getItem(ACC))}catch(e){}
 const keepAcc=()=>{try{acc?localStorage.setItem(ACC,JSON.stringify(acc)):localStorage.removeItem(ACC)}catch(e){}};
@@ -88,7 +88,7 @@ function useCloud(o){o.at=Math.max(o.at,(save.at||0)+1);if(G&&save.pend)o.pend=s
 const later=()=>{if(!acc)return;dirty=true;if(!pushT&&!asking)pushT=setTimeout(push,3000)};
 async function push(){clearTimeout(pushT);pushT=0;if(!acc||!dirty||asking)return;if(pushing){pushT=setTimeout(push,1000);return}pushing=true;dirty=false;let again=0;
   try{if(!etag)await pull();
-    if(!asking){const r=await fetch(await slot(),{method:'PUT',keepalive:true,headers:{'Content-Type':'application/json','X-Firebase-ETag':'true',...(etag?{'if-match':etag}:{})},body:JSON.stringify(save)});
+    if(!asking){dirty=false;clearTimeout(pushT);pushT=0;const r=await fetch(await slot(),{method:'PUT',keepalive:true,headers:{'Content-Type':'application/json','X-Firebase-ETag':'true',...(etag?{'if-match':etag}:{})},body:JSON.stringify(save)});
       if(r.status===412){etag=r.headers.get('ETag');dirty=true;settle(okSave(await r.json()));again=dirty?500:0} // máy khác vừa lưu
       else if(!r.ok)throw Error('HTTP '+r.status);else{etag=r.headers.get('ETag');cloudAt=Date.now()}}
   }catch(e){dirty=true;if(e.auth){acc=null;tok=null;keepAcc();if(mode==='home'&&over.hidden)homeUI()}else again=15000}
